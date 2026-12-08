@@ -1,0 +1,2333 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sandbox Chess — Mega Fusion, AI & Customization</title>
+  <style>
+    :root {
+      --bg-color: #161512;
+      --panel-bg: #262421;
+      --panel-border: #3c3934;
+      --light-sq: #eeeed2;
+      --dark-sq: #769656;
+      --accent: #26c2a3;
+      --text-main: #f5f5f5;
+      --text-muted: #a6a39e;
+      --ui-radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background-color 0.2s;
+    }
+
+    /* Плавающая кнопка показа панели, когда панель скрыта */
+    .show-panel-fab {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 9000;
+      display: none;
+      background: var(--panel-bg);
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      padding: 8px 14px;
+      border-radius: var(--ui-radius);
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    }
+
+    .show-panel-fab.visible {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Основной контейнер расположения (верх / лево / право) */
+    .app-workspace {
+      width: 100%;
+      max-width: 1240px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .app-workspace.layout-top {
+      flex-direction: column;
+    }
+
+    .app-workspace.layout-left {
+      flex-direction: row;
+      align-items: flex-start;
+    }
+
+    .app-workspace.layout-right {
+      flex-direction: row-reverse;
+      align-items: flex-start;
+    }
+
+    /* Панель управления и фигур */
+    .top-bar {
+      width: 100%;
+      max-width: 720px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--ui-radius);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      transition: border-radius 0.15s;
+    }
+
+    .app-workspace.layout-left .top-bar,
+    .app-workspace.layout-right .top-bar {
+      width: 340px;
+      max-width: 340px;
+      flex-shrink: 0;
+    }
+
+    .top-bar.hidden {
+      display: none !important;
+    }
+
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .badge {
+      background: #1d1b18;
+      border: 1px solid var(--panel-border);
+      padding: 5px 10px;
+      border-radius: var(--ui-radius);
+      font-weight: 700;
+    }
+
+    .badge span {
+      color: var(--accent);
+    }
+
+    .controls-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background: #363430;
+      color: var(--text-main);
+      border: 1px solid #4b4842;
+      border-radius: var(--ui-radius);
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s, border-color 0.15s, border-radius 0.15s;
+    }
+
+    button:hover {
+      background: #46433e;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    button.ai-active,
+    button.btn-active {
+      background: rgba(38, 194, 163, 0.22);
+      border-color: var(--accent);
+      color: #6fffe2;
+    }
+
+    .palette-container {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .palette-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #1d1b18;
+      padding: 6px 10px;
+      border-radius: var(--ui-radius);
+      gap: 4px;
+    }
+
+    .palette-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      width: 58px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .palette-pieces {
+      display: flex;
+      flex: 1;
+      justify-content: space-around;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 2px;
+    }
+
+    .palette-piece {
+      position: relative;
+      min-width: 36px;
+      height: 36px;
+      padding: 0 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      cursor: grab;
+      border-radius: var(--ui-radius);
+      transition: background 0.15s, transform 0.12s, border-radius 0.15s;
+      touch-action: none;
+    }
+
+    .palette-piece.fusion-item {
+      font-size: 16px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px dashed rgba(255, 255, 255, 0.28);
+    }
+
+    .palette-piece:hover {
+      background: rgba(255, 255, 255, 0.14);
+      transform: scale(1.1);
+    }
+
+    .palette-piece:active {
+      cursor: grabbing;
+    }
+
+    .bind-tag {
+      position: absolute;
+      bottom: -2px;
+      right: -2px;
+      background: var(--accent);
+      color: #111;
+      font-size: 9px;
+      font-weight: 900;
+      padding: 0 3px;
+      border-radius: 4px;
+      line-height: 1.2;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+
+    /* Панель настроек кастомизации и биндов */
+    .settings-drawer {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      background: #1d1b18;
+      border: 1px solid var(--panel-border);
+      border-radius: var(--ui-radius);
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+
+    .settings-drawer.open {
+      display: flex;
+    }
+
+    .settings-section-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 8px;
+      align-items: center;
+    }
+
+    .setting-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: #262421;
+      padding: 6px 8px;
+      border-radius: var(--ui-radius);
+      border: 1px solid #35322d;
+    }
+
+    .setting-item input[type="color"] {
+      width: 28px;
+      height: 22px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .setting-item input[type="range"] {
+      width: 85px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .presets-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .binds-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+      gap: 6px;
+      max-height: 165px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .bind-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #262421;
+      border: 1px solid #35322d;
+      padding: 4px 8px;
+      border-radius: var(--ui-radius);
+      gap: 6px;
+    }
+
+    .bind-piece-name {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .bind-key-btn {
+      min-width: 44px;
+      padding: 3px 6px;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      background: #161512;
+      border: 1px solid #4b4842;
+      color: var(--text-main);
+    }
+
+    .bind-key-btn.has-bind {
+      border-color: var(--accent);
+      color: #6fffe2;
+    }
+
+    .bind-key-btn.listening {
+      background: var(--accent);
+      color: #111;
+      border-color: #fff;
+      animation: pulseBind 0.8s infinite alternate;
+    }
+
+    @keyframes pulseBind {
+      from { opacity: 0.75; }
+      to { opacity: 1; }
+    }
+
+    /* Центральная область с доской */
+    .board-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .board-wrapper {
+      position: relative;
+      width: min(92vw, 540px);
+      height: min(92vw, 540px);
+      aspect-ratio: 1 / 1;
+      flex-shrink: 0;
+      border-radius: var(--ui-radius);
+      overflow: hidden;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+      border: 3px solid var(--panel-border);
+      transition: border-radius 0.15s;
+    }
+
+    .board {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+    }
+
+    .giant-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .square {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border-radius: calc(var(--ui-radius) * 0.35);
+      transition: border-radius 0.15s;
+    }
+
+    .square.light {
+      background-color: var(--light-sq);
+    }
+
+    .square.dark {
+      background-color: var(--dark-sq);
+    }
+
+    .square.selected {
+      box-shadow: inset 0 0 0 4px rgba(255, 230, 0, 0.85);
+      background-color: #f6f669 !important;
+    }
+
+    .square.ai-last-move {
+      box-shadow: inset 0 0 0 4px rgba(38, 194, 163, 0.95);
+      background-color: rgba(38, 194, 163, 0.35) !important;
+    }
+
+    .square.drag-over {
+      box-shadow: inset 0 0 0 4px #26c2a3;
+    }
+
+    .coord-rank {
+      position: absolute;
+      top: 2px;
+      left: 3px;
+      font-size: 10px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
+    .coord-file {
+      position: absolute;
+      bottom: 2px;
+      right: 3px;
+      font-size: 10px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
+    .light .coord-rank, .light .coord-file { color: var(--dark-sq); }
+    .dark .coord-rank, .dark .coord-file { color: var(--light-sq); }
+
+    .piece {
+      font-size: clamp(30px, 7.5vw, 48px);
+      line-height: 1;
+      cursor: grab;
+      z-index: 2;
+      transition: transform 0.1s, color 0.2s, filter 0.2s;
+      touch-action: none;
+    }
+
+    .piece.white {
+      color: #ffffff;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85), 0 0 1px #000;
+    }
+
+    .piece.black {
+      color: #141414;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.35);
+    }
+
+    /* Мутировавшие Синяя (из чёрной) и Жёлтая (из белой) пешки */
+    .piece.pawn-blue {
+      color: #0057b7 !important;
+      text-shadow: 0 0 8px rgba(0, 119, 255, 0.95), 0 2px 3px rgba(0, 0, 0, 0.9) !important;
+      animation: pulseSpecialPawn 1.4s infinite alternate ease-in-out;
+    }
+
+    .piece.pawn-yellow {
+      color: #ffd700 !important;
+      text-shadow: 0 0 8px rgba(255, 215, 0, 0.95), 0 2px 3px rgba(0, 0, 0, 0.95) !important;
+      animation: pulseSpecialPawn 1.4s infinite alternate ease-in-out;
+    }
+
+    @keyframes pulseSpecialPawn {
+      from { transform: scale(1.0); }
+      to { transform: scale(1.12); }
+    }
+
+    .palette-piece.white {
+      color: #ffffff;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.9);
+    }
+
+    .palette-piece.black {
+      color: #141414;
+      text-shadow: 0 0 2px rgba(255, 255, 255, 0.6);
+    }
+
+    /* Общий контейнер для гигантских фигур 2x2 и 3x3 */
+    .giant-piece-overlay {
+      position: absolute;
+      pointer-events: auto;
+      z-index: 6;
+      cursor: grab;
+      touch-action: none;
+      border-radius: var(--ui-radius);
+      transition: transform 0.12s, box-shadow 0.15s, border-radius 0.15s;
+    }
+
+    .giant-piece-overlay.selected {
+      box-shadow: inset 0 0 0 4px rgba(255, 230, 0, 0.92), 0 6px 18px rgba(0, 0, 0, 0.45) !important;
+      background-color: rgba(246, 246, 105, 0.32) !important;
+    }
+
+    .giant-piece-overlay.ai-last-move {
+      box-shadow: inset 0 0 0 4px rgba(38, 194, 163, 0.95), 0 0 18px rgba(38, 194, 163, 0.55) !important;
+      background-color: rgba(38, 194, 163, 0.25) !important;
+    }
+
+    /* Естественный шахматный дизайн Ладейной Крепости (3x3) */
+    .fortress-overlay {
+      padding: 3px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      place-items: center;
+      background: rgba(0, 0, 0, 0.06);
+    }
+
+    .fortress-overlay.white {
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.65), 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .fortress-overlay.black {
+      box-shadow: inset 0 0 0 2px rgba(20, 20, 20, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .fortress-fence {
+      position: absolute;
+      inset: 15%;
+      border-radius: calc(var(--ui-radius) * 0.6);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .fortress-overlay.white .fortress-fence {
+      border: 4px dashed #f5f5f0;
+      outline: 2px solid #2b2b28;
+      box-shadow: inset 0 0 0 1.5px #2b2b28, 0 2px 5px rgba(0, 0, 0, 0.55);
+    }
+
+    .fortress-overlay.black .fortress-fence {
+      border: 4px dashed #1c1c1a;
+      outline: 2px solid #c9c9c2;
+      box-shadow: inset 0 0 0 1.5px #8a8a82, 0 2px 5px rgba(0, 0, 0, 0.65);
+    }
+
+    .fortress-corner-rook {
+      position: relative;
+      z-index: 3;
+      font-size: clamp(26px, 6.5vw, 42px);
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .fortress-overlay.white .fortress-corner-rook {
+      color: #ffffff;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.88), 0 0 1px #000;
+    }
+
+    .fortress-overlay.black .fortress-corner-rook {
+      color: #141414;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.45);
+    }
+
+    .fortress-wall-seg {
+      position: relative;
+      z-index: 2;
+      font-size: clamp(11px, 2.6vw, 15px);
+      font-weight: 900;
+      letter-spacing: 1px;
+      padding: 1px 5px;
+      border-radius: calc(var(--ui-radius) * 0.4);
+    }
+
+    .fortress-overlay.white .fortress-wall-seg {
+      background: #f5f5f0;
+      color: #2b2b28;
+      border: 1.5px solid #2b2b28;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+    }
+
+    .fortress-overlay.black .fortress-wall-seg {
+      background: #1c1c1a;
+      color: #dcdcd4;
+      border: 1.5px solid #787870;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+    }
+
+    .fortress-citadel {
+      position: relative;
+      z-index: 4;
+      font-size: clamp(32px, 8vw, 52px);
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .fortress-overlay.white .fortress-citadel {
+      color: #ffffff;
+      text-shadow: 0 3px 5px rgba(0, 0, 0, 0.92), 0 0 2px #000;
+    }
+
+    .fortress-overlay.black .fortress-citadel {
+      color: #141414;
+      text-shadow: 0 1px 3px rgba(255, 255, 255, 0.55);
+    }
+
+    /* Естественный шахматный дизайн Пешечного Отряда (2x2) */
+    .monster-overlay {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      place-items: center;
+      padding: 4%;
+      background: rgba(0, 0, 0, 0.05);
+    }
+
+    .monster-overlay.white {
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.72), 0 4px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .monster-overlay.black {
+      box-shadow: inset 0 0 0 2px rgba(20, 20, 20, 0.58), 0 4px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .monster-pedestal {
+      position: absolute;
+      inset: 14%;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .monster-overlay.white .monster-pedestal {
+      background: rgba(255, 255, 255, 0.32);
+      border: 2.5px solid #f5f5f0;
+      box-shadow: inset 0 0 0 1.5px #2b2b28, 0 3px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .monster-overlay.black .monster-pedestal {
+      background: rgba(20, 20, 20, 0.32);
+      border: 2.5px solid #1c1c1a;
+      box-shadow: inset 0 0 0 1.5px #9e9e96, 0 3px 8px rgba(0, 0, 0, 0.55);
+    }
+
+    .monster-sub-pawn {
+      position: relative;
+      z-index: 2;
+      font-size: clamp(26px, 6.5vw, 42px);
+      line-height: 1;
+    }
+
+    .monster-overlay.white .monster-sub-pawn {
+      color: #ffffff;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.88), 0 0 1px #000;
+    }
+
+    .monster-overlay.black .monster-sub-pawn {
+      color: #141414;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.45);
+    }
+
+    /* Плавающий клон при перетаскивании */
+    .drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      font-size: 48px;
+      transform: translate(-50%, -50%) scale(1.18);
+      filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.6));
+    }
+
+    /* Всплывающая картинка brilliant.png */
+    .brilliant-popup {
+      position: fixed;
+      pointer-events: none;
+      z-index: 8000;
+      transform: translate(-50%, -50%);
+      animation: popBrilliant 1.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+
+    @keyframes popBrilliant {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2) rotate(-15deg); }
+      20% { opacity: 1; transform: translate(-50%, -50%) scale(1.1) rotate(5deg); }
+      75% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+      100% { opacity: 0; transform: translate(-50%, -65%) scale(0.9); }
+    }
+
+    /* Оверлей МЕГА БРИЛЛИАНТОВОГО хода / слияния (brilliant2.png) */
+    .mega-brilliant-badge {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: min(55vw, 340px);
+      height: min(55vw, 340px);
+      z-index: 10002;
+      pointer-events: none;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      transform: translate(-50%, -50%) scale(0.15);
+      opacity: 0;
+    }
+
+    .mega-brilliant-badge.active {
+      display: flex;
+      animation: megaBrilliantPop 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .mega-brilliant-badge img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 0 32px rgba(38, 194, 163, 0.95));
+    }
+
+    @keyframes megaBrilliantPop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.15) rotate(-12deg); }
+      14% { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(3deg); }
+      28% { opacity: 1; transform: translate(-50%, -50%) scale(1.0) rotate(0deg); }
+      82% { opacity: 1; transform: translate(-50%, -50%) scale(1.04) rotate(0deg); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(0.85); }
+    }
+
+    /* Дождь из flagua.png */
+    .flag-rain-container {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9500;
+      overflow: hidden;
+    }
+
+    .falling-flag {
+      position: fixed;
+      top: -120px;
+      pointer-events: none;
+      object-fit: contain;
+      animation: flagRainFall linear forwards;
+    }
+
+    @keyframes flagRainFall {
+      0% {
+        transform: translateY(0) rotate(var(--rot-start, -15deg));
+        opacity: 1;
+      }
+      85% {
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(calc(100vh + 220px)) rotate(var(--rot-end, 25deg));
+        opacity: 0;
+      }
+    }
+
+    .stop-rain-btn {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9600;
+      display: none;
+      background: linear-gradient(135deg, #0057b7 50%, #ffd700 50%);
+      color: #fff;
+      text-shadow: 0 1px 3px #000;
+      border: 2px solid #fff;
+      padding: 8px 16px;
+      font-weight: 800;
+      border-radius: var(--ui-radius);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+    }
+
+    .stop-rain-btn.visible {
+      display: inline-block;
+    }
+
+    /* Полноэкранный оверлей для видео */
+    .video-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.95);
+      z-index: 10000;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-overlay.active {
+      display: flex;
+    }
+
+    .video-overlay video {
+      width: 100vw;
+      height: 100vh;
+      object-fit: contain;
+    }
+
+    .close-video-btn {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 10003;
+      background: rgba(220, 53, 69, 0.9);
+      border: 1px solid #fff;
+      color: #fff;
+      padding: 10px 16px;
+      font-size: 14px;
+      border-radius: var(--ui-radius);
+    }
+
+    .hint-footer {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+      max-width: 640px;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 900px) {
+      .app-workspace.layout-left,
+      .app-workspace.layout-right {
+        flex-direction: column;
+        align-items: center;
+      }
+      .app-workspace.layout-left .top-bar,
+      .app-workspace.layout-right .top-bar {
+        width: 100%;
+        max-width: 720px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Кнопка возврата панели, когда она скрыта -->
+  <button class="show-panel-fab" id="showPanelFab" onclick="togglePanelVisibility()">👁️ Показать панель</button>
+
+  <!-- Кнопка остановки гимна и дождя флагов -->
+  <button class="stop-rain-btn" id="stopRainBtn" onclick="stopFlagRain()">⏹ Остановить дождь и гимн</button>
+
+  <!-- Контейнер для дождя из flagua.png -->
+  <div class="flag-rain-container" id="flagRainContainer"></div>
+
+  <div class="app-workspace layout-top" id="appWorkspace">
+    <!-- Панель с фигурами, настройками кастомизации и биндами -->
+    <div class="top-bar" id="mainPanel">
+      <div class="status-row">
+        <div class="badge" id="statusBadge">Ходов: <span id="moveCounter">0</span> (до видео: <span id="untilVideo">6</span>)</div>
+        <div class="controls-group">
+          <button id="aiToggleBtn" onclick="toggleAI()">ИИ: ВЫКЛ</button>
+          <button id="settingsToggleBtn" onclick="toggleSettingsDrawer()">⚙️ Настройки / Binds</button>
+          <button onclick="togglePanelVisibility()" title="Скрыть панель">👁️ Скрыть</button>
+          <button onclick="resetBoard()">Сброс</button>
+          <button onclick="clearBoard()">Очистить</button>
+        </div>
+      </div>
+
+      <!-- Выдвижная панель кастомизации и биндов -->
+      <div class="settings-drawer" id="settingsDrawer">
+        <div>
+          <div class="settings-section-title">Расположение панели</div>
+          <div class="presets-row">
+            <button id="posTopBtn" class="btn-active" onclick="setPanelPosition('top')">⬆️ Сверху</button>
+            <button id="posLeftBtn" onclick="setPanelPosition('left')">⬅️ Слева</button>
+            <button id="posRightBtn" onclick="setPanelPosition('right')">➡️ Справа</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="settings-section-title">Цвета, углы и шанс мутации пешек (Синяя / Жёлтая)</div>
+          <div class="settings-grid">
+            <label class="setting-item">
+              <span>Светлые:</span>
+              <input type="color" id="lightColorInput" value="#eeeed2" oninput="updateThemeVar('--light-sq', this.value)" />
+            </label>
+            <label class="setting-item">
+              <span>Тёмные:</span>
+              <input type="color" id="darkColorInput" value="#769656" oninput="updateThemeVar('--dark-sq', this.value)" />
+            </label>
+            <label class="setting-item">
+              <span>Фон:</span>
+              <input type="color" id="bgColorInput" value="#161512" oninput="updateThemeVar('--bg-color', this.value)" />
+            </label>
+            <label class="setting-item">
+              <span>Углы (<span id="radiusVal">10</span>px):</span>
+              <input type="range" id="radiusRange" min="0" max="28" value="10" oninput="updateUiRadius(this.value)" />
+            </label>
+            <label class="setting-item" style="grid-column: 1 / -1;">
+              <span>Шанс Синей/Жёлтой пешки (<span id="mutationChanceVal">5</span>%):</span>
+              <input type="range" id="mutationChanceRange" min="0" max="100" value="5" oninput="updateMutationChance(this.value)" />
+            </label>
+          </div>
+          <div class="presets-row" style="margin-top: 6px;">
+            <button onclick="applyBoardPreset('#eeeed2', '#769656', '#161512')">Классика</button>
+            <button onclick="applyBoardPreset('#dee3e6', '#8ca2ad', '#14191f')">Лёд</button>
+            <button onclick="applyBoardPreset('#f0d9b5', '#b58863', '#1c1612')">Дерево</button>
+            <button onclick="applyBoardPreset('#e2d4f0', '#7b52ab', '#15101c')">Неон</button>
+            <button onclick="applyBoardPreset('#3a3a3a', '#1e1e1e', '#0d0d0d')">Тёмная</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="settings-section-title">Binds — нажми кнопку, затем клавишу (спавнит под курсором)</div>
+          <div class="binds-grid" id="bindsGrid"></div>
+        </div>
+      </div>
+
+      <!-- Палитра фигур -->
+      <div class="palette-container">
+        <div class="palette-row">
+          <span class="palette-label">Белые</span>
+          <div class="palette-pieces" id="whitePalette"></div>
+        </div>
+        <div class="palette-row">
+          <span class="palette-label">Чёрные</span>
+          <div class="palette-pieces" id="blackPalette"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Центральная доска -->
+    <div class="board-column">
+      <div class="board-wrapper">
+        <div class="board" id="chessBoard"></div>
+        <div class="giant-layer" id="giantLayer"></div>
+      </div>
+
+      <div class="hint-footer" id="footerHint">
+        Наведи курсор на клетку и нажми Bind, чтобы поставить фигуру! С каждым ходом есть шанс мутации пешек в <b>Синюю</b> и <b>Жёлтую</b> — сведи их нос к носу (Синяя над Жёлтой)!
+      </div>
+    </div>
+  </div>
+
+  <!-- Аудиоплееры для файлов из папки -->
+  <audio id="brilliantAudio" src="brilliant.mp3" preload="auto"></audio>
+  <audio id="bellAudio" src="bell.mp3" preload="auto"></audio>
+  <audio id="ukraineGimnAudio" src="ukraine_gimn.mp3" preload="auto"></audio>
+
+  <!-- Резко/плавно появляющийся brilliant2.png -->
+  <div class="mega-brilliant-badge" id="megaBrilliantBadge">
+    <img src="brilliant2.png" alt="MEGA BRILLIANT" />
+  </div>
+
+  <!-- Полноэкранное видео (подставляется случайное из списка VIDEO_LIST) -->
+  <div class="video-overlay" id="videoOverlay">
+    <button class="close-video-btn" onclick="closeVideo()">Закрыть видео ✕</button>
+    <video id="eventVideo" playsinline></video>
+  </div>
+
+  <script>
+    // ==========================================
+    // СПИСОК ВИДЕО ИЗ ПАПКИ
+    // ==========================================
+    const VIDEO_LIST = [
+      'video1.mp4',
+      'video2.mp4',
+      'video3.mp4'
+    ];
+
+    // Обычные (1x1) и гибридные (2x2, 3x3) фигуры
+    const PIECES = {
+      wK: { symbol: '♔', color: 'white', val: 100, size: 1, label: 'Белый Король' },
+      wQ: { symbol: '♕', color: 'white', val: 9,   size: 1, label: 'Белый Ферзь' },
+      wR: { symbol: '♖', color: 'white', val: 5,   size: 1, label: 'Белая Ладья' },
+      wB: { symbol: '♗', color: 'white', val: 3,   size: 1, label: 'Белый Слон' },
+      wN: { symbol: '♘', color: 'white', val: 3,   size: 1, label: 'Белый Конь' },
+      wP: { symbol: '♙', color: 'white', val: 1,   size: 1, label: 'Белая Пешка' },
+      wPM: { symbol: '♙×4', color: 'white', val: 14, size: 2, label: 'Белый Отряд (2×2)' },
+      wRF: { symbol: '♖═♖', color: 'white', val: 25, size: 3, label: 'Белая Крепость (3×3)' },
+
+      bK: { symbol: '♚', color: 'black', val: 100, size: 1, label: 'Чёрный Король' },
+      bQ: { symbol: '♛', color: 'black', val: 9,   size: 1, label: 'Чёрный Ферзь' },
+      bR: { symbol: '♜', color: 'black', val: 5,   size: 1, label: 'Чёрная Ладья' },
+      bB: { symbol: '♝', color: 'black', val: 3,   size: 1, label: 'Чёрный Слон' },
+      bN: { symbol: '♞', color: 'black', val: 3,   size: 1, label: 'Чёрный Конь' },
+      bP: { symbol: '♟', color: 'black', val: 1,   size: 1, label: 'Чёрная Пешка' },
+      bPM: { symbol: '♟×4', color: 'black', val: 14, size: 2, label: 'Чёрный Отряд (2×2)' },
+      bRF: { symbol: '♜═♜', color: 'black', val: 25, size: 3, label: 'Чёрная Крепость (3×3)' }
+    };
+
+    const INITIAL_LAYOUT = [
+      ['bR','bN','bB','bQ','bK','bB','bN','bR'],
+      ['bP','bP','bP','bP','bP','bP','bP','bP'],
+      [null,null,null,null,null,null,null,null],
+      [null,null,null,null,null,null,null,null],
+      [null,null,null,null,null,null,null,null],
+      [null,null,null,null,null,null,null,null],
+      ['wP','wP','wP','wP','wP','wP','wP','wP'],
+      ['wR','wN','wB','wQ','wK','wB','wN','wR']
+    ];
+
+    let boardState = [];
+    let nextEntityId = 1;
+    let selectedEntityId = null;
+    let moveCount = 0;
+    let dragInfo = null;
+
+    let aiEnabled = false;
+    let aiTurnCount = 0;
+    let nextMegaBrilliantAt = getRandomMegaInterval();
+    let aiBusy = false;
+    let aiPendingAfterVideo = false;
+    let aiTimerId = null;
+    let delayedVideoTimerId = null;
+    let aiLastSquares = [];
+
+    // Шанс мутации пешек в синюю/жёлтую (по умолчанию 5%) и таймеры дождя
+    let pawnMutationChance = 5;
+    let flagRainIntervalId = null;
+    let flagRainTimeoutId = null;
+
+    // Состояние курсора и горячих клавиш (Binds)
+    let hoveredSquare = null;
+    let keyBinds = {};
+    let keyLabels = {};
+    let listeningForPiece = null;
+
+    const appWorkspace = document.getElementById('appWorkspace');
+    const mainPanel = document.getElementById('mainPanel');
+    const showPanelFab = document.getElementById('showPanelFab');
+    const settingsDrawer = document.getElementById('settingsDrawer');
+    const settingsToggleBtn = document.getElementById('settingsToggleBtn');
+    const bindsGrid = document.getElementById('bindsGrid');
+
+    const boardEl = document.getElementById('chessBoard');
+    const giantLayerEl = document.getElementById('giantLayer');
+    const statusBadgeEl = document.getElementById('statusBadge');
+    const audioEl = document.getElementById('brilliantAudio');
+    const bellAudioEl = document.getElementById('bellAudio');
+    const ukraineGimnAudioEl = document.getElementById('ukraineGimnAudio');
+    const flagRainContainer = document.getElementById('flagRainContainer');
+    const stopRainBtn = document.getElementById('stopRainBtn');
+    const megaBadgeEl = document.getElementById('megaBrilliantBadge');
+    const videoOverlay = document.getElementById('videoOverlay');
+    const videoEl = document.getElementById('eventVideo');
+    const aiToggleBtn = document.getElementById('aiToggleBtn');
+    const footerHint = document.getElementById('footerHint');
+
+    audioEl.volume = 0.1;
+
+    // ==========================================
+    // КАСТОМИЗАЦИЯ ИНТЕРФЕЙСА И ПАНЕЛИ
+    // ==========================================
+    function toggleSettingsDrawer() {
+      const isOpen = settingsDrawer.classList.toggle('open');
+      settingsToggleBtn.classList.toggle('btn-active', isOpen);
+      if (!isOpen) {
+        listeningForPiece = null;
+        renderBindsUI();
+      }
+    }
+
+    function togglePanelVisibility() {
+      const isHidden = mainPanel.classList.toggle('hidden');
+      showPanelFab.classList.toggle('visible', isHidden);
+    }
+
+    function setPanelPosition(pos) {
+      appWorkspace.classList.remove('layout-top', 'layout-left', 'layout-right');
+      appWorkspace.classList.add(`layout-${pos}`);
+
+      document.getElementById('posTopBtn').classList.toggle('btn-active', pos === 'top');
+      document.getElementById('posLeftBtn').classList.toggle('btn-active', pos === 'left');
+      document.getElementById('posRightBtn').classList.toggle('btn-active', pos === 'right');
+    }
+
+    function updateThemeVar(cssVar, value) {
+      document.documentElement.style.setProperty(cssVar, value);
+    }
+
+    function updateUiRadius(px) {
+      document.getElementById('radiusVal').textContent = px;
+      document.documentElement.style.setProperty('--ui-radius', `${px}px`);
+    }
+
+    function updateMutationChance(val) {
+      pawnMutationChance = parseInt(val, 10) || 0;
+      document.getElementById('mutationChanceVal').textContent = pawnMutationChance;
+    }
+
+    function applyBoardPreset(light, dark, bg) {
+      document.getElementById('lightColorInput').value = light;
+      document.getElementById('darkColorInput').value = dark;
+      document.getElementById('bgColorInput').value = bg;
+      updateThemeVar('--light-sq', light);
+      updateThemeVar('--dark-sq', dark);
+      updateThemeVar('--bg-color', bg);
+    }
+
+    // ==========================================
+    // МУТАЦИЯ ПЕШЕК (СИНЯЯ / ЖЁЛТАЯ) И ДОЖДЬ ИЗ ФЛАГОВ
+    // ==========================================
+    function tryMutateRandomPawn() {
+      if (pawnMutationChance <= 0) return false;
+      if (Math.random() * 100 >= pawnMutationChance) return false;
+
+      // Ищем все обычные пешки (которые ещё не стали синими/жёлтыми)
+      const normalPawns = getAllUniqueEntities().filter(
+        e => (e.key === 'bP' || e.key === 'wP') && !e.specialColor
+      );
+
+      if (normalPawns.length === 0) return false;
+
+      const chosen = normalPawns[Math.floor(Math.random() * normalPawns.length)];
+      // Чёрная превращается в синюю, белая — в жёлтую
+      chosen.specialColor = chosen.key === 'bP' ? 'blue' : 'yellow';
+      return true;
+    }
+
+    function checkBlueYellowFaceToFace() {
+      // Синяя (черная пешка) над Жёлтой (белой пешкой):
+      // Синяя на клетке (r, c), Жёлтая строго под ней на (r + 1, c)
+      for (let r = 0; r < 7; r++) {
+        for (let c = 0; c < 8; c++) {
+          const topEnt = boardState[r][c];
+          const bottomEnt = boardState[r + 1][c];
+          if (
+            topEnt && topEnt.specialColor === 'blue' &&
+            bottomEnt && bottomEnt.specialColor === 'yellow'
+          ) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function triggerUkraineGimnAndFlagRain() {
+      // Запускаем ukraine_gimn.mp3
+      ukraineGimnAudioEl.volume = 1.0;
+      ukraineGimnAudioEl.currentTime = 0;
+      ukraineGimnAudioEl.play().catch(() => {});
+
+      ukraineGimnAudioEl.onended = () => {
+        stopFlagRainVisualsOnly();
+      };
+
+      stopRainBtn.classList.add('visible');
+
+      if (flagRainIntervalId) clearInterval(flagRainIntervalId);
+      if (flagRainTimeoutId) clearTimeout(flagRainTimeoutId);
+
+      // Сразу создаём начальную волну флагов
+      for (let i = 0; i < 16; i++) {
+        setTimeout(() => spawnSingleFallingFlag(), i * 90);
+      }
+
+      // Продолжаем сыпать флаги пока играет гимн
+      flagRainIntervalId = setInterval(() => {
+        spawnSingleFallingFlag();
+      }, 170);
+
+      // Страховочный таймер остановки дождя через 45 сек, если аудио не сработало
+      flagRainTimeoutId = setTimeout(() => {
+        stopFlagRainVisualsOnly();
+      }, 45000);
+    }
+
+    function spawnSingleFallingFlag() {
+      const img = document.createElement('img');
+      img.src = 'flagua.png';
+      img.className = 'falling-flag';
+
+      const width = Math.floor(Math.random() * 65) + 42; // 42..107 px
+      const leftPos = Math.random() * Math.max(20, window.innerWidth - width);
+      const duration = (Math.random() * 2.4 + 2.6).toFixed(2); // 2.6..5.0s
+      const rotStart = Math.floor(Math.random() * 60) - 30;
+      const rotEnd = rotStart + (Math.random() > 0.5 ? 45 : -45);
+
+      img.style.width = `${width}px`;
+      img.style.left = `${leftPos}px`;
+      img.style.animationDuration = `${duration}s`;
+      img.style.setProperty('--rot-start', `${rotStart}deg`);
+      img.style.setProperty('--rot-end', `${rotEnd}deg`);
+
+      flagRainContainer.appendChild(img);
+
+      setTimeout(() => {
+        img.remove();
+      }, parseFloat(duration) * 1000 + 200);
+    }
+
+    function stopFlagRainVisualsOnly() {
+      if (flagRainIntervalId) {
+        clearInterval(flagRainIntervalId);
+        flagRainIntervalId = null;
+      }
+      if (flagRainTimeoutId) {
+        clearTimeout(flagRainTimeoutId);
+        flagRainTimeoutId = null;
+      }
+      stopRainBtn.classList.remove('visible');
+    }
+
+    function stopFlagRain() {
+      ukraineGimnAudioEl.pause();
+      ukraineGimnAudioEl.currentTime = 0;
+      stopFlagRainVisualsOnly();
+      flagRainContainer.innerHTML = '';
+    }
+
+    // ==========================================
+    // СИСТЕМА ГОРЯЧИХ КЛАВИШ (BINDS)
+    // ==========================================
+    function renderBindsUI() {
+      bindsGrid.innerHTML = '';
+      Object.keys(PIECES).forEach(pieceKey => {
+        const info = PIECES[pieceKey];
+        const row = document.createElement('div');
+        row.className = 'bind-row';
+
+        const nameDiv = document.createElement('div');
+        nameDiv.className = 'bind-piece-name';
+        nameDiv.innerHTML = `<span style="font-size:16px;">${info.symbol}</span><span>${info.label.replace('Белый ', 'Б. ').replace('Белая ', 'Б. ').replace('Чёрный ', 'Ч. ').replace('Чёрная ', 'Ч. ')}</span>`;
+
+        const boundCode = Object.keys(keyBinds).find(code => keyBinds[code] === pieceKey);
+        const btn = document.createElement('button');
+        btn.className = 'bind-key-btn';
+
+        if (listeningForPiece === pieceKey) {
+          btn.classList.add('listening');
+          btn.textContent = '...';
+        } else if (boundCode) {
+          btn.classList.add('has-bind');
+          btn.textContent = keyLabels[boundCode] || boundCode;
+        } else {
+          btn.textContent = 'Нет';
+        }
+
+        btn.title = 'Нажми и выбери клавишу на клавиатуре (Delete/Backspace — очистить)';
+        btn.onclick = () => {
+          listeningForPiece = (listeningForPiece === pieceKey) ? null : pieceKey;
+          renderBindsUI();
+        };
+
+        row.appendChild(nameDiv);
+        row.appendChild(btn);
+        bindsGrid.appendChild(row);
+      });
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (listeningForPiece) {
+        e.preventDefault();
+        Object.keys(keyBinds).forEach(code => {
+          if (keyBinds[code] === listeningForPiece) {
+            delete keyBinds[code];
+            delete keyLabels[code];
+          }
+        });
+
+        if (e.code !== 'Escape' && e.code !== 'Backspace' && e.code !== 'Delete') {
+          keyBinds[e.code] = listeningForPiece;
+          keyLabels[e.code] = e.key.length === 1 ? e.key.toUpperCase() : e.code.replace('Key', '').replace('Digit', '');
+        }
+
+        listeningForPiece = null;
+        renderBindsUI();
+        initPalettes();
+        return;
+      }
+
+      if (e.repeat) return;
+      const boundPieceKey = keyBinds[e.code];
+      if (boundPieceKey && hoveredSquare && !aiBusy && !videoOverlay.classList.contains('active')) {
+        e.preventDefault();
+        performPlayerMove(boundPieceKey, hoveredSquare.r, hoveredSquare.c, null);
+      }
+    });
+
+    function getRandomMegaInterval() {
+      return Math.floor(Math.random() * 3) + 5;
+    }
+
+    function clearPendingTimers() {
+      if (aiTimerId) {
+        clearTimeout(aiTimerId);
+        aiTimerId = null;
+      }
+      if (delayedVideoTimerId) {
+        clearTimeout(delayedVideoTimerId);
+        delayedVideoTimerId = null;
+      }
+      aiBusy = false;
+      aiPendingAfterVideo = false;
+    }
+
+    function updateStatusBadge() {
+      if (aiEnabled) {
+        const stateText = aiBusy ? 'ИИ думает / ждёт видео...' : 'видео: при съедении / слиянии';
+        statusBadgeEl.innerHTML = `Ходов: <span id="moveCounter">${moveCount}</span> (${stateText})`;
+      } else {
+        const rem = 6 - (moveCount % 6);
+        const until = rem === 6 ? 6 : rem;
+        statusBadgeEl.innerHTML = `Ходов: <span id="moveCounter">${moveCount}</span> (до видео: <span id="untilVideo">${until}</span>)`;
+      }
+    }
+
+    function toggleAI() {
+      aiEnabled = !aiEnabled;
+      aiTurnCount = 0;
+      nextMegaBrilliantAt = getRandomMegaInterval();
+      aiLastSquares = [];
+      clearPendingTimers();
+
+      if (aiEnabled) {
+        aiToggleBtn.textContent = 'ИИ: ВКЛ';
+        aiToggleBtn.classList.add('ai-active');
+        footerHint.textContent = 'Режим ИИ: ИИ ходит всеми фигурами, отвечает через 4с и строго после конца видео! Синяя и Жёлтая пешки при встрече запускают гимн и дождь!';
+      } else {
+        aiToggleBtn.textContent = 'ИИ: ВЫКЛ';
+        aiToggleBtn.classList.remove('ai-active');
+        footerHint.textContent = 'Наведи курсор на клетку и нажми Bind, чтобы поставить фигуру! С каждым ходом есть шанс мутации пешек в Синюю и Жёлтую — сведи их нос к носу (Синяя над Жёлтой)!';
+      }
+      updateStatusBadge();
+      renderBoard();
+    }
+
+    function initPalettes() {
+      const whiteKeys = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'wPM', 'wRF'];
+      const blackKeys = ['bK', 'bQ', 'bR', 'bB', 'bN', 'bP', 'bPM', 'bRF'];
+
+      const wContainer = document.getElementById('whitePalette');
+      const bContainer = document.getElementById('blackPalette');
+      wContainer.innerHTML = '';
+      bContainer.innerHTML = '';
+
+      whiteKeys.forEach(key => wContainer.appendChild(createPaletteItem(key)));
+      blackKeys.forEach(key => bContainer.appendChild(createPaletteItem(key)));
+    }
+
+    function createPaletteItem(pieceKey) {
+      const info = PIECES[pieceKey];
+      const div = document.createElement('div');
+      div.className = `palette-piece ${info.color} ${info.size > 1 ? 'fusion-item' : ''}`;
+      div.textContent = info.symbol;
+      div.title = `${info.label} — перетащи на доску`;
+
+      const boundCode = Object.keys(keyBinds).find(code => keyBinds[code] === pieceKey);
+      if (boundCode) {
+        const tag = document.createElement('span');
+        tag.className = 'bind-tag';
+        tag.textContent = keyLabels[boundCode] || boundCode;
+        div.appendChild(tag);
+      }
+
+      div.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (aiBusy) return;
+        startDrag(e, { source: 'palette', pieceKey });
+      });
+
+      return div;
+    }
+
+    function resetBoard() {
+      clearPendingTimers();
+      boardState = Array.from({ length: 8 }, () => Array(8).fill(null));
+      selectedEntityId = null;
+      aiLastSquares = [];
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const key = INITIAL_LAYOUT[r][c];
+          if (key) {
+            placeEntityAt(key, r, c);
+          }
+        }
+      }
+      updateStatusBadge();
+      renderBoard();
+    }
+
+    function clearBoard() {
+      clearPendingTimers();
+      boardState = Array.from({ length: 8 }, () => Array(8).fill(null));
+      selectedEntityId = null;
+      aiLastSquares = [];
+      updateStatusBadge();
+      renderBoard();
+    }
+
+    function clampRootCoords(r, c, size) {
+      const maxPos = 8 - size;
+      return {
+        r: Math.max(0, Math.min(maxPos, r)),
+        c: Math.max(0, Math.min(maxPos, c))
+      };
+    }
+
+    function removeEntityById(id) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (boardState[r][c] && boardState[r][c].id === id) {
+            boardState[r][c] = null;
+          }
+        }
+      }
+    }
+
+    function getAllUniqueEntities() {
+      const map = new Map();
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const cell = boardState[r][c];
+          if (cell && !map.has(cell.id)) {
+            map.set(cell.id, cell);
+          }
+        }
+      }
+      return Array.from(map.values());
+    }
+
+    function getEntityById(id) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (boardState[r][c] && boardState[r][c].id === id) {
+            return boardState[r][c];
+          }
+        }
+      }
+      return null;
+    }
+
+    function placeEntityAt(pieceKey, rawR, rawC, movingId = null, specialColor = null) {
+      const size = PIECES[pieceKey].size;
+      const side = pieceKey[0];
+      const { r: rootR, c: rootC } = clampRootCoords(rawR, rawC, size);
+
+      if (movingId !== null) {
+        removeEntityById(movingId);
+      }
+
+      let capturedEnemy = false;
+      const overlappedIds = new Set();
+
+      for (let dr = 0; dr < size; dr++) {
+        for (let dc = 0; dc < size; dc++) {
+          const occupant = boardState[rootR + dr][rootC + dc];
+          if (occupant) {
+            overlappedIds.add(occupant.id);
+            if (occupant.key[0] !== side) {
+              capturedEnemy = true;
+            }
+          }
+        }
+      }
+
+      overlappedIds.forEach(id => removeEntityById(id));
+
+      const entity = {
+        id: nextEntityId++,
+        key: pieceKey,
+        rootR,
+        rootC,
+        specialColor
+      };
+
+      for (let dr = 0; dr < size; dr++) {
+        for (let dc = 0; dc < size; dc++) {
+          boardState[rootR + dr][rootC + dc] = entity;
+        }
+      }
+
+      return { entity, capturedEnemy };
+    }
+
+    function checkAndApplyFusions(side, directRookMerge = null) {
+      let fusionHappened = false;
+      const rookKey = `${side}R`;
+
+      if (directRookMerge) {
+        const { targetId, r, c } = directRookMerge;
+        removeEntityById(targetId);
+        placeEntityAt(`${side}RF`, r - 1, c - 1);
+        fusionHappened = true;
+      }
+
+      let foundCornerRooks = true;
+      while (foundCornerRooks) {
+        foundCornerRooks = false;
+        outerCorner:
+        for (let r = 0; r <= 5; r++) {
+          for (let c = 0; c <= 5; c++) {
+            const c00 = boardState[r][c];
+            const c02 = boardState[r][c + 2];
+            const c20 = boardState[r + 2][c];
+            const c22 = boardState[r + 2][c + 2];
+
+            if (
+              c00 && c00.key === rookKey &&
+              c02 && c02.key === rookKey &&
+              c20 && c20.key === rookKey &&
+              c22 && c22.key === rookKey
+            ) {
+              removeEntityById(c00.id);
+              removeEntityById(c02.id);
+              removeEntityById(c20.id);
+              removeEntityById(c22.id);
+              placeEntityAt(`${side}RF`, r, c);
+              fusionHappened = true;
+              foundCornerRooks = true;
+              break outerCorner;
+            }
+          }
+        }
+      }
+
+      let foundRookPair = true;
+      while (foundRookPair) {
+        foundRookPair = false;
+        outerRook:
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const e1 = boardState[r][c];
+            if (!e1 || e1.key !== rookKey) continue;
+
+            const neighbors = [[r, c + 1], [r + 1, c]];
+            for (const [nr, nc] of neighbors) {
+              if (nr < 8 && nc < 8) {
+                const e2 = boardState[nr][nc];
+                if (e2 && e2.key === rookKey && e2.id !== e1.id) {
+                  removeEntityById(e1.id);
+                  removeEntityById(e2.id);
+                  placeEntityAt(`${side}RF`, Math.min(r, nr) - 1, Math.min(c, nc) - 1);
+                  fusionHappened = true;
+                  foundRookPair = true;
+                  break outerRook;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      const pawnKey = `${side}P`;
+      let foundPawnSquare = true;
+      while (foundPawnSquare) {
+        foundPawnSquare = false;
+        outerPawn:
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 7; c++) {
+            const p00 = boardState[r][c];
+            const p01 = boardState[r][c + 1];
+            const p10 = boardState[r + 1][c];
+            const p11 = boardState[r + 1][c + 1];
+
+            if (
+              p00 && p00.key === pawnKey &&
+              p01 && p01.key === pawnKey &&
+              p10 && p10.key === pawnKey &&
+              p11 && p11.key === pawnKey
+            ) {
+              removeEntityById(p00.id);
+              removeEntityById(p01.id);
+              removeEntityById(p10.id);
+              removeEntityById(p11.id);
+              placeEntityAt(`${side}PM`, r, c);
+              fusionHappened = true;
+              foundPawnSquare = true;
+              break outerPawn;
+            }
+          }
+        }
+      }
+
+      return fusionHappened;
+    }
+
+    // ==========================================
+    // ОТРИСОВКА ДОСКИ И ФИГУР
+    // ==========================================
+    function renderBoard() {
+      boardEl.innerHTML = '';
+      giantLayerEl.innerHTML = '';
+      const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const sq = document.createElement('div');
+          const isLight = (r + c) % 2 === 0;
+          sq.className = `square ${isLight ? 'light' : 'dark'}`;
+          sq.dataset.r = r;
+          sq.dataset.c = c;
+
+          const occupant = boardState[r][c];
+          if (occupant && selectedEntityId === occupant.id) {
+            sq.classList.add('selected');
+          }
+
+          if (aiLastSquares.some(pos => pos.r === r && pos.c === c)) {
+            sq.classList.add('ai-last-move');
+          }
+
+          if (c === 0) {
+            const rank = document.createElement('span');
+            rank.className = 'coord-rank';
+            rank.textContent = 8 - r;
+            sq.appendChild(rank);
+          }
+
+          if (r === 7) {
+            const file = document.createElement('span');
+            file.className = 'coord-file';
+            file.textContent = files[c];
+            sq.appendChild(file);
+          }
+
+          if (occupant && PIECES[occupant.key].size === 1) {
+            const pEl = document.createElement('div');
+            const specialClass = occupant.specialColor === 'blue'
+              ? 'pawn-blue'
+              : (occupant.specialColor === 'yellow' ? 'pawn-yellow' : '');
+
+            pEl.className = `piece ${PIECES[occupant.key].color} ${specialClass}`;
+            pEl.textContent = PIECES[occupant.key].symbol;
+
+            pEl.addEventListener('pointerdown', (e) => {
+              e.stopPropagation();
+              if (aiBusy) return;
+              startDrag(e, {
+                source: 'board',
+                entityId: occupant.id,
+                r: occupant.rootR,
+                c: occupant.rootC,
+                pieceKey: occupant.key,
+                specialColor: occupant.specialColor
+              });
+            });
+
+            sq.appendChild(pEl);
+          }
+
+          sq.addEventListener('click', () => {
+            if (!aiBusy) handleSquareClick(r, c);
+          });
+          boardEl.appendChild(sq);
+        }
+      }
+
+      const uniqueEntities = getAllUniqueEntities();
+      uniqueEntities.forEach(entity => {
+        const info = PIECES[entity.key];
+        if (info.size <= 1) return;
+
+        const isAiMoved = aiLastSquares.some(pos =>
+          pos.r >= entity.rootR && pos.r < entity.rootR + info.size &&
+          pos.c >= entity.rootC && pos.c < entity.rootC + info.size
+        );
+
+        let overlayEl;
+
+        if (entity.key.endsWith('RF')) {
+          overlayEl = document.createElement('div');
+          overlayEl.className = `giant-piece-overlay fortress-overlay ${info.color}`;
+
+          const fence = document.createElement('div');
+          fence.className = 'fortress-fence';
+          overlayEl.appendChild(fence);
+
+          const rookSymbol = info.color === 'white' ? '♖' : '♜';
+
+          for (let idx = 0; idx < 9; idx++) {
+            if (idx === 0 || idx === 2 || idx === 6 || idx === 8) {
+              const rookDiv = document.createElement('div');
+              rookDiv.className = 'fortress-corner-rook';
+              rookDiv.textContent = rookSymbol;
+              overlayEl.appendChild(rookDiv);
+            } else if (idx === 4) {
+              const citadelDiv = document.createElement('div');
+              citadelDiv.className = 'fortress-citadel';
+              citadelDiv.textContent = rookSymbol;
+              overlayEl.appendChild(citadelDiv);
+            } else {
+              const wallDiv = document.createElement('div');
+              wallDiv.className = 'fortress-wall-seg';
+              wallDiv.textContent = (idx === 1 || idx === 7) ? '═══' : '║';
+              overlayEl.appendChild(wallDiv);
+            }
+          }
+        } else {
+          overlayEl = document.createElement('div');
+          overlayEl.className = `giant-piece-overlay monster-overlay ${info.color}`;
+
+          const pedestal = document.createElement('div');
+          pedestal.className = 'monster-pedestal';
+          overlayEl.appendChild(pedestal);
+
+          const pawnSymbol = info.color === 'white' ? '♙' : '♟';
+
+          for (let i = 0; i < 4; i++) {
+            const pDiv = document.createElement('div');
+            pDiv.className = 'monster-sub-pawn';
+            pDiv.textContent = pawnSymbol;
+            overlayEl.appendChild(pDiv);
+          }
+        }
+
+        if (selectedEntityId === entity.id) overlayEl.classList.add('selected');
+        if (isAiMoved) overlayEl.classList.add('ai-last-move');
+
+        overlayEl.style.left = `${entity.rootC * 12.5}%`;
+        overlayEl.style.top = `${entity.rootR * 12.5}%`;
+        overlayEl.style.width = `${info.size * 12.5}%`;
+        overlayEl.style.height = `${info.size * 12.5}%`;
+
+        overlayEl.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          if (aiBusy) return;
+          startDrag(e, {
+            source: 'board',
+            entityId: entity.id,
+            r: entity.rootR,
+            c: entity.rootC,
+            pieceKey: entity.key,
+            specialColor: null
+          });
+        });
+
+        overlayEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!aiBusy) {
+            const targetSq = getSquareUnderPointer(e.clientX, e.clientY);
+            if (targetSq) {
+              handleSquareClick(parseInt(targetSq.dataset.r, 10), parseInt(targetSq.dataset.c, 10));
+            } else {
+              handleSquareClick(entity.rootR, entity.rootC);
+            }
+          }
+        });
+
+        giantLayerEl.appendChild(overlayEl);
+      });
+    }
+
+    function handleSquareClick(r, c) {
+      const clickedEntity = boardState[r][c];
+
+      if (selectedEntityId !== null) {
+        const movingEntity = getEntityById(selectedEntityId);
+        if (!movingEntity) {
+          selectedEntityId = null;
+          renderBoard();
+          return;
+        }
+
+        if (clickedEntity && clickedEntity.id === movingEntity.id) {
+          selectedEntityId = null;
+          renderBoard();
+          return;
+        }
+
+        performPlayerMove(movingEntity.key, r, c, movingEntity.id, movingEntity.specialColor);
+      } else if (clickedEntity) {
+        selectedEntityId = clickedEntity.id;
+        renderBoard();
+      }
+    }
+
+    function performPlayerMove(pieceKey, targetR, targetC, movingId = null, specialColor = null) {
+      const side = pieceKey[0];
+      let directRookMerge = null;
+
+      if (pieceKey === `${side}R`) {
+        const targetOccupant = boardState[targetR][targetC];
+        if (targetOccupant && targetOccupant.key === `${side}R` && targetOccupant.id !== movingId) {
+          if (movingId !== null) removeEntityById(movingId);
+          directRookMerge = { targetId: targetOccupant.id, r: targetR, c: targetC };
+        }
+      }
+
+      let capturedEnemy = false;
+      if (!directRookMerge) {
+        const res = placeEntityAt(pieceKey, targetR, targetC, movingId, specialColor);
+        capturedEnemy = res.capturedEnemy;
+      }
+
+      const fusionHappened = checkAndApplyFusions(side, directRookMerge);
+
+      // С каждым ходом есть шанс (pawnMutationChance %) превратить пешку в Синюю или Жёлтую
+      tryMutateRandomPawn();
+
+      // Проверяем встречу нос к носу: Синяя над Жёлтой
+      const uaEventTriggered = checkBlueYellowFaceToFace();
+
+      selectedEntityId = null;
+      aiLastSquares = [];
+      renderBoard();
+      onPlayerMoveCompleted(capturedEnemy, fusionHappened, uaEventTriggered);
+    }
+
+    function startDrag(e, info) {
+      const ghost = document.createElement('div');
+      const specialClass = info.specialColor === 'blue'
+        ? 'pawn-blue'
+        : (info.specialColor === 'yellow' ? 'pawn-yellow' : '');
+
+      ghost.className = `drag-ghost piece ${PIECES[info.pieceKey].color} ${specialClass}`;
+      ghost.textContent = PIECES[info.pieceKey].symbol;
+      ghost.style.left = `${e.clientX}px`;
+      ghost.style.top = `${e.clientY}px`;
+      document.body.appendChild(ghost);
+
+      dragInfo = {
+        ...info,
+        startX: e.clientX,
+        startY: e.clientY,
+        moved: false,
+        ghostEl: ghost
+      };
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      const targetSq = getSquareUnderPointer(e.clientX, e.clientY);
+      if (targetSq) {
+        hoveredSquare = {
+          r: parseInt(targetSq.dataset.r, 10),
+          c: parseInt(targetSq.dataset.c, 10)
+        };
+      } else {
+        hoveredSquare = null;
+      }
+
+      if (!dragInfo) return;
+      if (Math.hypot(e.clientX - dragInfo.startX, e.clientY - dragInfo.startY) > 5) {
+        dragInfo.moved = true;
+      }
+      dragInfo.ghostEl.style.left = `${e.clientX}px`;
+      dragInfo.ghostEl.style.top = `${e.clientY}px`;
+
+      document.querySelectorAll('.square.drag-over').forEach(el => el.classList.remove('drag-over'));
+      if (targetSq) {
+        targetSq.classList.add('drag-over');
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (!dragInfo) return;
+
+      document.querySelectorAll('.square.drag-over').forEach(el => el.classList.remove('drag-over'));
+      dragInfo.ghostEl.remove();
+
+      const targetSq = getSquareUnderPointer(e.clientX, e.clientY);
+
+      if (!dragInfo.moved && dragInfo.source === 'board') {
+        const { r, c } = dragInfo;
+        dragInfo = null;
+        handleSquareClick(r, c);
+        return;
+      }
+
+      if (targetSq) {
+        const toR = parseInt(targetSq.dataset.r, 10);
+        const toC = parseInt(targetSq.dataset.c, 10);
+
+        if (dragInfo.source === 'palette') {
+          performPlayerMove(dragInfo.pieceKey, toR, toC, null, null);
+        } else if (dragInfo.source === 'board') {
+          if (dragInfo.r !== toR || dragInfo.c !== toC) {
+            performPlayerMove(dragInfo.pieceKey, toR, toC, dragInfo.entityId, dragInfo.specialColor);
+          }
+        }
+      }
+
+      dragInfo = null;
+    });
+
+    function getSquareUnderPointer(x, y) {
+      const elements = document.elementsFromPoint(x, y);
+      return elements.find(el => el.classList && el.classList.contains('square')) || null;
+    }
+
+    function onPlayerMoveCompleted(capturedEnemy = false, fusionHappened = false, uaEventTriggered = false) {
+      incrementGlobalMoveCounter();
+
+      if (uaEventTriggered) {
+        triggerUkraineGimnAndFlagRain();
+      }
+
+      if (fusionHappened) {
+        audioEl.pause();
+        audioEl.currentTime = 0;
+        triggerMegaBrilliantCombo(1500);
+
+        if (aiEnabled) {
+          aiBusy = true;
+          aiPendingAfterVideo = true;
+          updateStatusBadge();
+        }
+        return;
+      }
+
+      spawnBrilliantImage();
+
+      const triggeredVideo = aiEnabled ? capturedEnemy : (moveCount % 6 === 0);
+
+      if (triggeredVideo) {
+        audioEl.pause();
+        audioEl.currentTime = 0;
+        triggerFullscreenVideo(false, 0);
+      } else if (!uaEventTriggered) {
+        playBrilliantSound(0.1);
+      }
+
+      if (aiEnabled) {
+        aiBusy = true;
+        updateStatusBadge();
+
+        if (triggeredVideo) {
+          aiPendingAfterVideo = true;
+        } else {
+          aiPendingAfterVideo = false;
+          scheduleAITurn(4000);
+        }
+      }
+    }
+
+    function scheduleAITurn(delayMs = 4000) {
+      if (aiTimerId) clearTimeout(aiTimerId);
+      aiTimerId = setTimeout(() => {
+        aiTimerId = null;
+        if (videoOverlay.classList.contains('active') || delayedVideoTimerId !== null) {
+          aiPendingAfterVideo = true;
+          return;
+        }
+        if (aiEnabled) {
+          executeAIMove();
+        }
+        aiBusy = false;
+        updateStatusBadge();
+      }, delayMs);
+    }
+
+    function incrementGlobalMoveCounter() {
+      moveCount++;
+      updateStatusBadge();
+    }
+
+    function executeAIMove() {
+      let blackEntities = getAllUniqueEntities().filter(e => e.key.startsWith('b'));
+
+      if (blackEntities.length === 0) {
+        const fallbackKeys = ['bQ', 'bR', 'bN', 'bB', 'bP'];
+        const chosen = fallbackKeys[Math.floor(Math.random() * fallbackKeys.length)];
+        const col = Math.floor(Math.random() * 8);
+        const { entity } = placeEntityAt(chosen, 0, col);
+        blackEntities.push(entity);
+      }
+
+      aiTurnCount++;
+      const isMegaBrilliant = (aiTurnCount >= nextMegaBrilliantAt);
+
+      if (isMegaBrilliant) {
+        aiTurnCount = 0;
+        nextMegaBrilliantAt = getRandomMegaInterval();
+        performMegaBrilliantAIMove(blackEntities);
+      } else {
+        performSmartNormalAIMove(blackEntities);
+      }
+    }
+
+    function performSmartNormalAIMove(blackEntities) {
+      let allMoves = [];
+
+      blackEntities.forEach(entity => {
+        const moves = getMovesForAnyPiece(entity);
+        moves.forEach(m => {
+          let score = Math.random() * 2.2;
+          const size = PIECES[entity.key].size;
+
+          const hitEnemyIds = new Set();
+          let directRookMerge = null;
+
+          for (let dr = 0; dr < size; dr++) {
+            for (let dc = 0; dc < size; dc++) {
+              const occ = boardState[m.toR + dr][m.toC + dc];
+              if (!occ || occ.id === entity.id) continue;
+              if (occ.key.startsWith('w') && !hitEnemyIds.has(occ.id)) {
+                hitEnemyIds.add(occ.id);
+                score += (PIECES[occ.key].val * 10);
+              }
+              if (entity.key === 'bR' && occ.key === 'bR') {
+                score += 45;
+                directRookMerge = { targetId: occ.id, r: m.toR, c: m.toC };
+              }
+            }
+          }
+
+          // Бонус за встречу Синей пешки с Жёлтой (встать прямо над Жёлтой)
+          if (entity.specialColor === 'blue' && m.toR < 7) {
+            const below = boardState[m.toR + 1][m.toC];
+            if (below && below.specialColor === 'yellow') {
+              score += 65;
+            }
+          }
+
+          const centerDist = Math.abs(3.5 - (m.toR + (size - 1) / 2)) + Math.abs(3.5 - (m.toC + (size - 1) / 2));
+          score += (7 - centerDist) * 0.5;
+
+          if (size > 1) score += 3.5;
+          if (entity.key === 'bP') score += m.toR * 0.45;
+
+          allMoves.push({
+            entity,
+            toR: m.toR,
+            toC: m.toC,
+            directRookMerge,
+            score
+          });
+        });
+      });
+
+      if (allMoves.length === 0) {
+        const ent = blackEntities[Math.floor(Math.random() * blackEntities.length)];
+        const size = PIECES[ent.key].size;
+        const clamped = clampRootCoords(
+          ent.rootR + (Math.random() > 0.5 ? 1 : -1),
+          ent.rootC + (Math.random() > 0.5 ? 1 : -1),
+          size
+        );
+        allMoves.push({ entity: ent, toR: clamped.r, toC: clamped.c, directRookMerge: null, score: 1 });
+      }
+
+      allMoves.sort((a, b) => b.score - a.score);
+      const bestMove = allMoves[Math.floor(Math.random() * Math.min(3, allMoves.length))];
+
+      const oldSquares = getEntitySquares(bestMove.entity);
+
+      if (bestMove.directRookMerge) {
+        removeEntityById(bestMove.entity.id);
+      } else {
+        placeEntityAt(bestMove.entity.key, bestMove.toR, bestMove.toC, bestMove.entity.id, bestMove.entity.specialColor);
+      }
+
+      const fusionHappened = checkAndApplyFusions('b', bestMove.directRookMerge);
+      tryMutateRandomPawn();
+      const uaEventTriggered = checkBlueYellowFaceToFace();
+
+      const newSize = fusionHappened ? 3 : PIECES[bestMove.entity.key].size;
+      const newSquares = getRectSquares(bestMove.toR, bestMove.toC, newSize);
+
+      aiLastSquares = [...oldSquares, ...newSquares];
+      renderBoard();
+      incrementGlobalMoveCounter();
+
+      if (uaEventTriggered) {
+        triggerUkraineGimnAndFlagRain();
+      }
+
+      if (fusionHappened) {
+        triggerMegaBrilliantCombo(1500);
+      } else {
+        spawnBrilliantImage();
+        if (!uaEventTriggered) playBrilliantSound(0.1);
+      }
+    }
+
+    function performMegaBrilliantAIMove(blackEntities) {
+      const pawns = blackEntities.filter(p => p.key === 'bP');
+      const pool = pawns.length > 0 ? pawns : blackEntities;
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+      const size = PIECES[chosen.key].size;
+
+      let bestTarget = clampRootCoords(7 - chosen.rootR, 7 - chosen.rootC, size);
+      let maxDist = -1;
+      const maxPos = 8 - size;
+
+      for (let r = 0; r <= maxPos; r++) {
+        for (let c = 0; c <= maxPos; c++) {
+          let hitsOwn = false;
+          for (let dr = 0; dr < size; dr++) {
+            for (let dc = 0; dc < size; dc++) {
+              const occ = boardState[r + dr][c + dc];
+              if (occ && occ.key.startsWith('b')) hitsOwn = true;
+            }
+          }
+          if (hitsOwn) continue;
+
+          const dist = Math.hypot(r - chosen.rootR, c - chosen.rootC) + Math.random() * 1.2;
+          if (dist > maxDist) {
+            maxDist = dist;
+            bestTarget = { r, c };
+          }
+        }
+      }
+
+      const oldSquares = getEntitySquares(chosen);
+      placeEntityAt(chosen.key, bestTarget.r, bestTarget.c, chosen.id, chosen.specialColor);
+      checkAndApplyFusions('b', null);
+      tryMutateRandomPawn();
+      const uaEventTriggered = checkBlueYellowFaceToFace();
+
+      const newSquares = getRectSquares(bestTarget.r, bestTarget.c, size);
+      aiLastSquares = [...oldSquares, ...newSquares];
+
+      renderBoard();
+      incrementGlobalMoveCounter();
+
+      if (uaEventTriggered) {
+        triggerUkraineGimnAndFlagRain();
+      }
+
+      triggerMegaBrilliantCombo(1500);
+    }
+
+    function triggerMegaBrilliantCombo(videoDelayMs = 1500) {
+      audioEl.pause();
+      audioEl.currentTime = 0;
+
+      bellAudioEl.volume = 1.0;
+      bellAudioEl.currentTime = 0;
+      bellAudioEl.play().catch(() => {});
+
+      megaBadgeEl.classList.remove('active');
+      void megaBadgeEl.offsetWidth;
+      megaBadgeEl.classList.add('active');
+
+      if (delayedVideoTimerId) clearTimeout(delayedVideoTimerId);
+      delayedVideoTimerId = setTimeout(() => {
+        delayedVideoTimerId = null;
+        triggerFullscreenVideo(true, 0);
+      }, videoDelayMs);
+    }
+
+    function getEntitySquares(entity) {
+      return getRectSquares(entity.rootR, entity.rootC, PIECES[entity.key].size);
+    }
+
+    function getRectSquares(rootR, rootC, size) {
+      const list = [];
+      for (let dr = 0; dr < size; dr++) {
+        for (let dc = 0; dc < size; dc++) {
+          if (rootR + dr < 8 && rootC + dc < 8) {
+            list.push({ r: rootR + dr, c: rootC + dc });
+          }
+        }
+      }
+      return list;
+    }
+
+    function getMovesForAnyPiece(entity) {
+      const moves = [];
+      const key = entity.key;
+      const type = key.slice(1);
+      const size = PIECES[key].size;
+      const r = entity.rootR;
+      const c = entity.rootC;
+
+      const canStepTo = (tr, tc) => {
+        if (tr < 0 || tr > 8 - size || tc < 0 || tc > 8 - size) return false;
+        for (let dr = 0; dr < size; dr++) {
+          for (let dc = 0; dc < size; dc++) {
+            const occ = boardState[tr + dr][tc + dc];
+            if (!occ || occ.id === entity.id) continue;
+            if (key === 'bR' && occ.key === 'bR') continue;
+            if (occ.key.startsWith('b')) return false;
+          }
+        }
+        return true;
+      };
+
+      const hasEnemyAt = (tr, tc) => {
+        for (let dr = 0; dr < size; dr++) {
+          for (let dc = 0; dc < size; dc++) {
+            const occ = boardState[tr + dr][tc + dc];
+            if (occ && occ.key.startsWith('w')) return true;
+          }
+        }
+        return false;
+      };
+
+      const addSlide = (dirs, maxSteps = 7) => {
+        dirs.forEach(([dr, dc]) => {
+          let tr = r + dr;
+          let tc = c + dc;
+          let step = 0;
+          while (step < maxSteps && tr >= 0 && tr <= 8 - size && tc >= 0 && tc <= 8 - size) {
+            if (!canStepTo(tr, tc)) break;
+            moves.push({ toR: tr, toC: tc });
+            if (hasEnemyAt(tr, tc)) break;
+            tr += dr;
+            tc += dc;
+            step++;
+          }
+        });
+      };
+
+      if (type === 'P') {
+        if (canStepTo(r + 1, c) && !hasEnemyAt(r + 1, c)) {
+          moves.push({ toR: r + 1, toC: c });
+          if (r === 1 && canStepTo(r + 2, c) && !hasEnemyAt(r + 2, c)) {
+            moves.push({ toR: r + 2, toC: c });
+          }
+        }
+        [-1, 1].forEach(dc => {
+          const tr = r + 1, tc = c + dc;
+          if (tr <= 7 && tc >= 0 && tc <= 7 && boardState[tr][tc] && boardState[tr][tc].key.startsWith('w')) {
+            moves.push({ toR: tr, toC: tc });
+          }
+        });
+      } else if (type === 'N') {
+        [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(([dr, dc]) => {
+          if (canStepTo(r + dr, c + dc)) moves.push({ toR: r + dr, toC: c + dc });
+        });
+      } else if (type === 'B') {
+        addSlide([[-1,-1],[-1,1],[1,-1],[1,1]]);
+      } else if (type === 'R') {
+        addSlide([[-1,0],[1,0],[0,-1],[0,1]]);
+      } else if (type === 'Q') {
+        addSlide([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]);
+      } else if (type === 'K') {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            if (canStepTo(r + dr, c + dc)) moves.push({ toR: r + dr, toC: c + dc });
+          }
+        }
+      } else if (type === 'PM') {
+        addSlide([[1,0],[1,-1],[1,1],[0,-1],[0,1],[-1,0],[-1,-1],[-1,1]], 2);
+      } else if (type === 'RF') {
+        addSlide([[-1,0],[1,0],[0,-1],[0,1]], 5);
+      }
+
+      return moves;
+    }
+
+    function playBrilliantSound(vol = 0.1) {
+      audioEl.volume = vol;
+      audioEl.currentTime = 0;
+      audioEl.play().catch(() => {});
+    }
+
+    function spawnBrilliantImage() {
+      const size = Math.floor(Math.random() * 145) + 65;
+      const margin = size / 2 + 12;
+      const x = Math.floor(Math.random() * Math.max(40, window.innerWidth - margin * 2)) + margin;
+      const y = Math.floor(Math.random() * Math.max(40, window.innerHeight - margin * 2)) + margin;
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'brilliant-popup';
+      wrapper.style.width = `${size}px`;
+      wrapper.style.height = `${size}px`;
+      wrapper.style.left = `${x}px`;
+      wrapper.style.top = `${y}px`;
+
+      const img = document.createElement('img');
+      img.src = 'brilliant.png';
+      img.style.width = '100%';
+      img.style.height = '100%';
+      img.style.objectFit = 'contain';
+
+      wrapper.appendChild(img);
+      document.body.appendChild(wrapper);
+
+      setTimeout(() => {
+        wrapper.remove();
+      }, 1400);
+    }
+
+    function triggerFullscreenVideo(keepMegaBadge = false, delayMs = 0) {
+      const launch = () => {
+        const randomIndex = Math.floor(Math.random() * VIDEO_LIST.length);
+        videoEl.src = VIDEO_LIST[randomIndex];
+        videoEl.volume = 1.0;
+
+        videoOverlay.classList.add('active');
+        videoEl.currentTime = 0;
+
+        if (!keepMegaBadge) {
+          megaBadgeEl.classList.remove('active');
+        }
+
+        videoEl.onended = () => {
+          closeVideo();
+        };
+
+        videoEl.play().catch(() => {});
+      };
+
+      if (delayMs > 0) {
+        if (delayedVideoTimerId) clearTimeout(delayedVideoTimerId);
+        delayedVideoTimerId = setTimeout(() => {
+          delayedVideoTimerId = null;
+          launch();
+        }, delayMs);
+      } else {
+        launch();
+      }
+    }
+
+    function closeVideo() {
+      videoEl.pause();
+      videoOverlay.classList.remove('active');
+      megaBadgeEl.classList.remove('active');
+
+      if (aiEnabled && aiPendingAfterVideo) {
+        aiPendingAfterVideo = false;
+        aiBusy = true;
+        updateStatusBadge();
+        scheduleAITurn(4000);
+      } else {
+        aiBusy = false;
+        updateStatusBadge();
+      }
+    }
+
+    initPalettes();
+    renderBindsUI();
+    resetBoard();
+  </script>
+</body>
+</html>
